@@ -25,6 +25,9 @@ export function compare(old:Table, next:Table, key:string, amount:string) {
     })
     const cost=cells.find(c=>c.name===amount)
     const status=!before?'Добавлены':!after?'Удалены':cells.some(c=>c.changed)?'Изменены':'Без изменений'
-    return {id,status,cells,up:price(cost?.to)>price(cost?.from)}
+    const previous = price(cost?.from), current = price(cost?.to)
+    const invalidPrice = Boolean((cost?.from?.trim() && !Number.isFinite(previous)) ||
+      (cost?.to?.trim() && !Number.isFinite(current)))
+    return {id,status,cells,invalidPrice,up:!invalidPrice && current > previous}
   })
 }

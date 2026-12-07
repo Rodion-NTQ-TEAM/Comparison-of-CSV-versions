@@ -1,15 +1,8 @@
-import Papa from 'papaparse'
-import {compare,type Table} from './compare.ts'
+import {parse} from './parse.ts'
+import {compare} from './compare.ts'
 const get=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T
 const key=get<HTMLSelectElement>('key'), price=get<HTMLSelectElement>('price')
 const demo=['Артикул;Товар;Цена, ₽\nBR-010;Кофе Бразилия;1250\nET-012;Кофе Эфиопия;1480\nCL-004;Колумбия;1360\nDR-001;Дрип-пакеты;650','Артикул;Товар;Цена, ₽\nCL-004;Колумбия Уила;1360\nBR-010;Кофе Бразилия;1390\nKN-006;Кофе Кения;1620\nET-012;Кофе Эфиопия;1480']
-function parse(source:string):Table {
-  const result=Papa.parse<string[]>(source.replace(/^\uFEFF/,''),{skipEmptyLines:'greedy',delimitersToGuess:[';',',','\t','|']})
-  const [first,...rows]=result.data
-  const headers=first?.map(v=>v.trim())
-  if(result.errors.some(e=>e.code!=='UndetectableDelimiter') || !headers?.length || headers.includes('') || new Set(headers).size!==headers.length || rows.some(r=>r.length!==headers.length)) throw Error('Проверьте заголовки, разделитель и количество полей в записях.')
-  return {headers,rows}
-}
 const tables=demo.map(parse), names=['ноябрь.csv','декабрь.csv']
 const labels=['Все','Изменены','Добавлены','Удалены','Подорожали']
 let filter='Все'
@@ -21,25 +14,48 @@ function refresh(){
   price.replaceChildren(new Option('Не выбран',''),...common.map(h=>new Option(h,h)))
   price.value=common.includes(previousPrice)?previousPrice:common.find(h=>/цен|price/i.test(h))??''
   names.forEach((v,i)=>{get('name'+i).textContent=v;get('meta'+i).textContent=tables[i].rows.length+' записей · '+tables[i].headers.length+' столбца'})
-  render()
+  rebuild()
 }
-function render(){
-  const table=get('grid'), tabs=get('filters'), note=get('note')
+function rebuild(){
+  const table=get<HTMLTableElement>('grid'), tabs=get('filters'), note=get('note')
   table.replaceChildren();tabs.replaceChildren();note.textContent=''
+  if(!price.value && filter==='Подорожали') filter='Все'
   try{
     const rows=compare(tables[0],tables[1],key.value,price.value)
     const headers=[...new Set([...tables[1].headers,...tables[0].headers])]
-    note.textContent=headers.filter(h=>tables.some(t=>!t.headers.includes(h))).map(h=>(tables[0].headers.includes(h)?'Удалён столбец ':'Добавлен столбец ')+h).join(' · ')
-    const matches=(r:typeof rows[number],f:string)=>f==='Все'||r.status===f||(f==='Подорожали'&&r.up)
-    for(const f of labels){
-      const btn=document.createElement('button')
-      btn.textContent=f+'  '+rows.filter(r=>matches(r,f)).length;btn.setAttribute('aria-pressed',String(filter===f))
-      btn.onclick=()=>{filter=f;render()};tabs.append(btn)
+    const messages=headers.filter(h=>tables.some(t=>!t.headers.includes(h))).map(h=>(tables[0].headers.includes(h)?'Удалён столбец ':'Добавлен столбец ')+h)
+    const invalid=rows.filter(r=>r.invalidPrice).length
+    if(invalid) messages.push('Записей с нераспознанной ценой: '+invalid+'.')
+    if(!price.value) messages.push('Для фильтра «Подорожали» выберите столбец цены.')
+    const groups=new Map<string,typeof rows>(labels.map(f=>[f,[]]))
+    groups.set('Все',rows)
+    for(const row of rows){
+      groups.get(row.status)?.push(row)
+      if(row.up) groups.get('Подорожали')!.push(row)
     }
-    const tr=document.createElement('tr')
+    const tr=table.createTHead().insertRow()
     for(const h of ['Статус',...headers]){const th=document.createElement('th');th.textContent=h;tr.append(th)}
-    table.append(tr)
-    const visible=rows.filter(r=>matches(r,filter))
+    const body=table.createTBody()
+    const buttons=labels.map(f=>{
+      const btn=document.createElement('button')
+      btn.disabled=f==='Подорожали' && !price.value
+      btn.textContent=btn.disabled ? f : f+'  '+groups.get(f)!.length
+      if(btn.disabled) btn.title='Выберите столбец цены'
+      btn.onclick=()=>{if(filter!==f){filter=f;showFilter()}}
+      tabs.append(btn)
+      return btn
+    })
+    function showFilter(){
+      const visible=groups.get(filter)!
+      buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(labels[i]===filter)))
+      note.textContent=[...messages,...(visible.length?[]:['По этому фильтру строк нет.'])].join(' · ')
+      renderRows(body,visible)
+    }
+    showFilter()
+  }catch(e){note.textContent=(e as Error).message}
+}
+function renderRows(body:HTMLTableSectionElement, visible:ReturnType<typeof compare>){
+  const fragment=document.createDocumentFragment()
     for(const row of visible){
       const line=document.createElement('tr'), tag=document.createElement('span')
       tag.textContent=row.status;tag.className='tag s'+labels.indexOf(row.status);line.insertCell().append(tag)
@@ -48,19 +64,21 @@ function render(){
         if(c.changed){const del=document.createElement('del');del.textContent=c.from||'∅';td.append(del,' → ',c.to||'∅')}
         else td.textContent=c.to??c.from??'—'
       }
-      table.append(line)
+      fragment.append(line)
     }
-    if(!visible.length)note.textContent+=' По этому фильтру строк нет.'
-  }catch(e){note.textContent=(e as Error).message}
+  body.replaceChildren(fragment)
 }
 for(const i of [0,1]){
   const input=get<HTMLInputElement>('file'+i)
+  let latest=0
   input.onchange=async()=>{
     const file=input.files?.[0];if(!file)return
-    try{const parsed=parse(await file.text());tables[i]=parsed;names[i]=file.name;get('error'+i).textContent='';filter='Все';refresh()}
-    catch(e){get('error'+i).textContent=file.name+' · '+(e as Error).message+' Предыдущая версия сохранена.'}
+    const request=++latest
     input.value=''
+    try{const text=await file.text();if(request!==latest)return
+      const parsed=parse(text);tables[i]=parsed;names[i]=file.name;get('error'+i).textContent='';filter='Все';refresh()}
+    catch(e){if(request!==latest)return;get('error'+i).textContent=file.name+' · '+(e as Error).message+' Предыдущая версия сохранена.'}
   }
 }
-key.onchange=price.onchange=render
+key.onchange=price.onchange=rebuild
 refresh()
