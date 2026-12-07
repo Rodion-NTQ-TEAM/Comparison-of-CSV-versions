@@ -10,10 +10,13 @@ let filter='Все'
 function refresh(){
   const common=tables[0].headers.filter(h=>tables[1].headers.includes(h))
   const previousKey=key.value, previousPrice=price.value
+  if(names.every(Boolean)){
   key.replaceChildren(...common.map(h=>new Option(h,h)))
   key.value=common.includes(previousKey)?previousKey:common.find(h=>/^(артикул|sku|id)$/i.test(h))??common[0]??''
   price.replaceChildren(new Option('Не выбран',''),...common.map(h=>new Option(h,h)))
   price.value=common.includes(previousPrice)?previousPrice:common.find(h=>/цен|price/i.test(h))??''
+  }
+  key.disabled=price.disabled=names.includes('')
   names.forEach((v,i)=>{get('name'+i).textContent=v || 'Файл не выбран';get('meta'+i).textContent=!v ? "" : tables[i].rows.length+' записей · '+tables[i].headers.length+' столбца'})
   rebuild()
 }
@@ -98,8 +101,10 @@ for(const i of [0,1]){
         tables[side]={headers:[],rows:[]}
         names[side]=''
       }
-      refresh()
     }
+    tables[i]={headers:[],rows:[]}
+    names[i]=''
+    refresh()
     try{
       const text=await file.text()
       if(request!==latest)return
