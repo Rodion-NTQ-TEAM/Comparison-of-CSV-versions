@@ -39,3 +39,15 @@ test('Группы разрядов проверяются до удаления
     assert.equal(row.up,valid,value)
   }
 })
+
+import {reportCsv} from './src/report.ts'
+test('Отчёт по выбранным позициям, нулевая база и CSV', ()=>{
+  const old=parse('id;Товар;Цена\n1;"A;B";1250\n2;Чай;0\n3;Кофе;500',';')
+  const next=parse('id;Товар;Цена\n1;"A;B";1390\n2;Чай;12\n3;Кофе;501',';')
+  const rows=compare(old,next,'id','Цена')
+  assert.equal(rows[0].rise,140)
+  assert.ok(Math.abs(rows[0].percent-11.2)<1e-10)
+  assert.equal(rows[1].percent,null)
+  const exported=parse(reportCsv([rows[1],rows[0]],'id','Цена'),';')
+  assert.deepEqual(exported.rows,[['2','Чай','0','12','12',''],['1','A;B','1250','1390','140','11,2']])
+})

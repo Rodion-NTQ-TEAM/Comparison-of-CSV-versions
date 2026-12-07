@@ -1,3 +1,4 @@
+import {showReport} from './report.ts'
 import {parse, UnknownDelimiter} from './parse.ts'
 import {compare} from './compare.ts'
 const get=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T
@@ -22,6 +23,8 @@ function refresh(){
 }
 function rebuild(){
   const table=get<HTMLTableElement>('grid'), tabs=get('filters'), note=get('note')
+  const reportControls=get('report-controls')
+  reportControls.replaceChildren()
   table.replaceChildren();tabs.replaceChildren();note.textContent=''
   if(names.includes('')){
     note.textContent=names.every(name=>!name) ? 'Загрузите файлы для сравнения.' : 'Загрузите второй файл для сравнения.'
@@ -44,7 +47,8 @@ function rebuild(){
       groups.get(row.status)?.push(row)
       if(row.up) groups.get('Подорожали')!.push(row)
     }
-    const tr=table.createTHead().insertRow()
+    const header=table.createTHead()
+    const tr=header.insertRow()
     for(const h of ['Статус',...headers]){const th=document.createElement('th');th.textContent=h;tr.append(th)}
     const body=table.createTBody()
     const buttons=labels.map(f=>{
@@ -67,7 +71,13 @@ function rebuild(){
         showInvalid.setAttribute('aria-pressed',String(filter==='Ошибки цены'))
         note.append(' ',showInvalid)
       }
-      renderRows(body,visible)
+      reportControls.replaceChildren()
+      if(filter==='Подорожали' && visible.length){
+        showReport(table,reportControls,visible,key.value,price.value)
+      }else{
+        table.replaceChildren(header,body)
+        renderRows(body,visible)
+      }
     }
     showFilter()
   }catch(e){note.textContent=(e as Error).message}
