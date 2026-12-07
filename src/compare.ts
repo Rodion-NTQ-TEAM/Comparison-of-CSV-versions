@@ -1,0 +1,30 @@
+export type Table = {headers:string[], rows:string[][]}
+function index(table:Table, key:string, file:string) {
+  const pos = table.headers.indexOf(key)
+  if (pos < 0) throw Error('Выберите общий ключевой столбец.')
+  const map = new Map<string,string[]>()
+  for (const [i,row] of table.rows.entries()) {
+    const id = row[pos].trim()
+    if (!id || map.has(id)) throw Error(file + ' · запись ' + (i+2) + (id ? ': повтор ключа «'+id+'».' : ': пустой ключ.'))
+    map.set(id,row)
+  }
+  return map
+}
+function price(value:string|undefined) {
+  const normalized = value?.trim().replace(/\s*₽$/, '').replace(/[ \u00a0\u202f]/g,'').replace(',','.')
+  return normalized && /^[+-]?\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : NaN
+}
+export function compare(old:Table, next:Table, key:string, amount:string) {
+  const a=index(old,key,'Исходный файл'), b=index(next,key,'Новый файл')
+  const columns = [...new Set([...next.headers,...old.headers])].map(name=>({name,left:old.headers.indexOf(name),right:next.headers.indexOf(name)}))
+  return [...new Set([...b.keys(),...a.keys()])].map(id=>{
+    const before=a.get(id), after=b.get(id)
+    const cells=columns.map(({name,left,right})=>{
+      const from=before?.[left], to=after?.[right]
+      return {name,from,to,changed:from!==undefined && to!==undefined && from!==to}
+    })
+    const cost=cells.find(c=>c.name===amount)
+    const status=!before?'Добавлены':!after?'Удалены':cells.some(c=>c.changed)?'Изменены':'Без изменений'
+    return {id,status,cells,up:price(cost?.to)>price(cost?.from)}
+  })
+}
