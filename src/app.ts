@@ -1,3 +1,4 @@
+import {showReport} from './report.ts'
 import {parse, UnknownDelimiter} from './parse.ts'
 import {compare} from './compare.ts'
 const get=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T
@@ -10,15 +11,20 @@ let filter='Все'
 function refresh(){
   const common=tables[0].headers.filter(h=>tables[1].headers.includes(h))
   const previousKey=key.value, previousPrice=price.value
+  if(names.every(Boolean)){
   key.replaceChildren(...common.map(h=>new Option(h,h)))
   key.value=common.includes(previousKey)?previousKey:common.find(h=>/^(артикул|sku|id)$/i.test(h))??common[0]??''
   price.replaceChildren(new Option('Не выбран',''),...common.map(h=>new Option(h,h)))
   price.value=common.includes(previousPrice)?previousPrice:common.find(h=>/цен|price/i.test(h))??''
+  }
+  key.disabled=price.disabled=names.includes('')
   names.forEach((v,i)=>{get('name'+i).textContent=v || 'Файл не выбран';get('meta'+i).textContent=!v ? "" : tables[i].rows.length+' записей · '+tables[i].headers.length+' столбца'})
   rebuild()
 }
 function rebuild(){
   const table=get<HTMLTableElement>('grid'), tabs=get('filters'), note=get('note')
+  const reportControls=get('report-controls')
+  reportControls.replaceChildren()
   table.replaceChildren();tabs.replaceChildren();note.textContent=''
   if(names.includes('')){
     note.textContent=names.every(name=>!name) ? 'Загрузите файлы для сравнения.' : 'Загрузите второй файл для сравнения.'
@@ -41,7 +47,8 @@ function rebuild(){
       groups.get(row.status)?.push(row)
       if(row.up) groups.get('Подорожали')!.push(row)
     }
-    const tr=table.createTHead().insertRow()
+    const header=table.createTHead()
+    const tr=header.insertRow()
     for(const h of ['Статус',...headers]){const th=document.createElement('th');th.textContent=h;tr.append(th)}
     const body=table.createTBody()
     const buttons=labels.map(f=>{
@@ -64,7 +71,13 @@ function rebuild(){
         showInvalid.setAttribute('aria-pressed',String(filter==='Ошибки цены'))
         note.append(' ',showInvalid)
       }
-      renderRows(body,visible)
+      reportControls.replaceChildren()
+      if(filter==='Подорожали' && visible.length){
+        showReport(table,reportControls,visible,key.value,price.value)
+      }else{
+        table.replaceChildren(header,body)
+        renderRows(body,visible)
+      }
     }
     showFilter()
   }catch(e){note.textContent=(e as Error).message}
@@ -98,8 +111,10 @@ for(const i of [0,1]){
         tables[side]={headers:[],rows:[]}
         names[side]=''
       }
-      refresh()
     }
+    tables[i]={headers:[],rows:[]}
+    names[i]=''
+    refresh()
     try{
       const text=await file.text()
       if(request!==latest)return

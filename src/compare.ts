@@ -29,6 +29,9 @@ export function compare(old:Table, next:Table, key:string, amount:string) {
     const previous = price(cost?.from), current = price(cost?.to)
     const invalidPrice = Boolean((cost?.from?.trim() && !Number.isFinite(previous)) ||
       (cost?.to?.trim() && !Number.isFinite(current)))
-    return {id,status,cells,invalidPrice,up:!invalidPrice && current > previous}
+    const up = !invalidPrice && current > previous
+    const rise = up ? current - previous : null
+    const percent = rise !== null && previous !== 0 ? rise / Math.abs(previous) * 100 : null
+    return {id,status,cells,invalidPrice,up,rise,percent}
   })
 }
