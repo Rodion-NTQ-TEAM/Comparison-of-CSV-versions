@@ -1,0 +1,30 @@
+{
+  "name": "csv-comparison",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test compare.test.mjs",
+    "build": "tsc && esbuild src/app.ts --bundle --outfile=bundle.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rodion-NTQ-TEAM/Comparison-of-CSV-versions.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Rodion-NTQ-TEAM/Comparison-of-CSV-versions/issues"
+  },
+  "homepage": "https://github.com/Rodion-NTQ-TEAM/Comparison-of-CSV-versions#readme",
+  "dependencies": {
+    "papaparse": "^5.7.1"
+  },
+  "devDependencies": {
+    "@types/papaparse": "^5.5.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}
