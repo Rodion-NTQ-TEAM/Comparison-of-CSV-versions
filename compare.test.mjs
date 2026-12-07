@@ -5,7 +5,7 @@ test('Ключ, перестановка строк и столбцов, ста�
  const old={headers:['id','price'],rows:[['01','1 200,00'],['1','10'],['2','4'],['3','5']]}
  const next={headers:['price','id'],rows:[['11','1'],['1200','01'],['5','3'],['9','4']]}
  const rows=compare(old,next,'id','price')
- assert.deepEqual(rows.map(r=>[r.id,r.status,r.up]),[['1','Изменены',true],['01','Изменены',false],['3','Без изменений',false],['4','Добавлены',false],['2','Удалены',false]])
+ assert.deepEqual(rows.map(r=>[r.id,r.status,r.up]),[['1','Изменены',true],['01','Без изменений',false],['3','Без изменений',false],['4','Добавлены',false],['2','Удалены',false]])
  for(const bad of ['','01'])assert.throws(()=>compare({...old,rows:[...old.rows,[bad,'5']]},next,'id','price'))
 })
 
@@ -50,4 +50,13 @@ test('Отчёт по выбранным позициям, нулевая баз
   assert.equal(rows[1].percent,null)
   const exported=parse(reportCsv([rows[1],rows[0]],'id','Цена'),';')
   assert.deepEqual(exported.rows,[['2','Чай','0','12','12',''],['1','A;B','1250','1390','140','11,2']])
+})
+
+test('Числовое сравнение применяется только к распознанной цене', ()=>{
+  const old=parse('id;price;code\n001;1 200,00;01\n1;нет;01',';')
+  const next=parse('id;price;code\n1;ожидается;01\n001;1200;1',';')
+  const rows=compare(old,next,'id','price')
+  assert.deepEqual(rows.map(r=>[r.id,r.cells.filter(c=>c.changed).map(c=>c.name)]),
+    [['1',['price']],['001',['code']]])
+  assert.equal(compare(old,next,'id','')[1].cells.find(c=>c.name==='price').changed,true)
 })
