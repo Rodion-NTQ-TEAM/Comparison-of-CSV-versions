@@ -1,11 +1,22 @@
 import Papa from 'papaparse'
 import type {Table} from './compare.ts'
 
-export function parse(source: string): Table {
+export class UnknownDelimiter extends Error {}
+const candidates = [';', ',', '\t', '|']
+
+export function parse(source: string, delimiter = ''): Table {
   const result = Papa.parse<string[]>(source.replace(/^\uFEFF/, ''), {
+    delimiter,
     skipEmptyLines: true,
-    delimitersToGuess: [';', ',', '\t', '|']
+    delimitersToGuess: candidates
   })
+  if (result.errors.some(e => e.code === 'UndetectableDelimiter')) {
+    const multiple = candidates.some(candidate => {
+      const probe = Papa.parse<string[]>(source.replace(/^\uFEFF/, ''), {delimiter: candidate, preview: 1, skipEmptyLines: true})
+      return (probe.data[0]?.length ?? 0) > 1
+    })
+    if (multiple) throw new UnknownDelimiter('Не удалось определить разделитель. Выберите его вручную.')
+  }
   const error = result.errors.find(e => e.code !== 'UndetectableDelimiter')
   if (error) throw Error('Ошибка разбора CSV: ' + (error.type === 'Quotes' ? 'некорректные кавычки.' : error.message))
 

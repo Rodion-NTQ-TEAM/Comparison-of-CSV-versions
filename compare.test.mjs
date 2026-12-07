@@ -24,3 +24,18 @@ test('Нераспознанная цена считается один раз �
   assert.deepEqual(rows.filter(r=>r.up).map(r=>r.id), ['3'])
   assert.ok(compare(old,next,'id','').every(r=>!r.up && !r.invalidPrice))
 })
+
+test('Неоднозначный разделитель, ручной выбор и один столбец', () => {
+  const csv='id;price\n1;10\n2'
+  assert.throws(()=>parse(csv), /Не удалось определить разделитель/)
+  assert.throws(()=>parse(csv,';'), /Запись 3: полей — 1, ожидалось 2/)
+  assert.deepEqual(parse('id\n1\n2').rows,[['1'],['2']])
+  assert.deepEqual(parse('"id;code"\n1').headers,['id;code'])
+})
+test('Группы разрядов проверяются до удаления пробелов', () => {
+  for(const [value,valid] of [['1234,50',true],['1 234,50',true],['1\u202f234,50',true],['12 34',false]]){
+    const [row]=compare(parse('id;price\n1;100',';'),parse('id;price\n1;'+value,';'),'id','price')
+    assert.equal(row.invalidPrice,!valid,value)
+    assert.equal(row.up,valid,value)
+  }
+})
