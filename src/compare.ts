@@ -11,8 +11,9 @@ function index(table:Table, key:string, file:string) {
   return map
 }
 function price(value:string|undefined) {
-  const normalized = value?.trim().replace(/\s*₽$/, '').replace(/[ \u00a0\u202f]/g,'').replace(',','.')
-  return normalized && /^[+-]?\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : NaN
+  const raw = value?.trim().replace(/\s*₽$/, '')
+  if (!raw || !/^[+-]?(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[.,]\d+)?$/.test(raw)) return NaN
+  return Number(raw.replace(/[ \u00a0\u202f]/g, '').replace(',', '.'))
 }
 export function compare(old:Table, next:Table, key:string, amount:string) {
   const a=index(old,key,'Исходный файл'), b=index(next,key,'Новый файл')
